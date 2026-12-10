@@ -118,7 +118,9 @@ def refined_spell_fix(sentence: str) -> str:
 
 
 def get_embeddings(
-    texts: list[str], lang: str = "en", is_query: bool = False
+    texts: list[str],
+    lang: str = "en",
+    is_query: bool = False,
 ) -> tuple[list[list[float]], str]:
     """Get embeddings from inference server."""
     if not texts:
@@ -141,11 +143,15 @@ def get_embeddings(
 
 
 def get_embedding(
-    text: str, lang: str = "en", is_query: bool = False
+    text: str,
+    lang: str = "en",
+    is_query: bool = False,
 ) -> tuple[list[float] | None, str]:
     """Get a single embedding from inference server."""
     embeddings, model_version = get_embeddings(
-        [text], lang=lang, is_query=is_query
+        [text],
+        lang=lang,
+        is_query=is_query,
     )
     if not embeddings:
         return None, model_version

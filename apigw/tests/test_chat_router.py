@@ -12,7 +12,7 @@ from services import chat_service
 
 @pytest.fixture
 def client():
-    with patch("database.init_db"), patch("database.delete_db_force"):
+    with patch("database.bootstrap_db"), patch("database.delete_db_force"):
         with TestClient(app) as test_client:
             yield test_client
 

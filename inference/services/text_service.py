@@ -91,7 +91,10 @@ class TextService:
         return float(score.item())
 
     def get_embeddings(
-        self, texts: list[str], lang: str = "en", is_query: bool = False
+        self,
+        texts: list[str],
+        lang: str = "en",
+        is_query: bool = False,
     ) -> tuple[list[list[float]], str]:
         """Generate normalized 384-dimensional sentence embeddings using the appropriate model."""
         if not texts:
@@ -119,7 +122,9 @@ class TextService:
         return embeddings.tolist(), model_version
 
     def generate_tts_wav(
-        self, text: str | list[str], voice: str = "af_heart"
+        self,
+        text: str | list[str],
+        voice: str = "af_heart",
     ) -> bytes | list[bytes]:
         """Generate WAV audio bytes from input text (str or list of str) using Kokoro TTS model."""
         if not text:
@@ -142,7 +147,10 @@ class TextService:
         return audio_files[0] if audio_files else b""
 
     def analyze_phoneme(
-        self, target_text: str, learner_text: str, lang: str = "en"
+        self,
+        target_text: str,
+        learner_text: str,
+        lang: str = "en",
     ) -> PhonemeAnalysisResponse:
         if lang == "ja":
             teacher_phonemes = "".join(

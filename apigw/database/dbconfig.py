@@ -28,8 +28,8 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
-def init_db(seed_data: bool = False) -> None:
-    """Initialize the database schema and seed data if necessary."""
+def bootstrap_db(seed_on_create: bool = False) -> None:
+    """Enable required extensions, create missing tables, and seed initial data if newly created."""
     try:
         logger.info("Initializing database schema...")
 
@@ -46,7 +46,7 @@ def init_db(seed_data: bool = False) -> None:
             Base.metadata.create_all(engine)
             logger.info("Database tables created")
 
-            if seed_data:
+            if seed_on_create:
                 with Session(engine) as session:
                     init_db_data(session)
                     logger.info(
@@ -77,6 +77,10 @@ def reset_dev_db() -> None:
             session.commit()
 
         logger.info("Dropped and recreated a clean dev public schema")
+    else:
+        logger.warning(
+            "Skipping database reset: reset_dev_db() is disabled in production."
+        )
 
 
 def create_learner_account(

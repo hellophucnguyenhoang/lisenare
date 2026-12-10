@@ -1,4 +1,4 @@
-from .dbconfig import engine, get_session, init_db, reset_dev_db
+from .dbconfig import bootstrap_db, engine, get_session, reset_dev_db
 from .models import (
     OTP,
     Account,
@@ -19,7 +19,7 @@ from .models import (
 __all__ = [
     "engine",
     "get_session",
-    "init_db",
+    "bootstrap_db",
     "reset_dev_db",
     "OTP",
     "Account",
