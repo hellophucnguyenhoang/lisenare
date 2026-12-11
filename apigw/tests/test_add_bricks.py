@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from database import Brick, Island, Learner, LearnerSetting, engine
 from main import app
-from services import auth_service
+from services import auth_service, tag_service
 
 
 def _ensure_learner(session: Session, learner_id: int, name: str) -> Learner:
@@ -121,12 +121,30 @@ def test_add_public_brick_success(client: TestClient):
     with Session(engine) as session:
         owner = _ensure_learner(session, 10, "Owner")
         owner_col = _ensure_island(session, owner.id, "Owner Island")
-        public_brick = _create_public_brick(
-            session,
-            owner.id,
-            owner_col.id,
-            target_text,
+        public_brick = Brick(
+            native_text=f"VN: {target_text}",
+            target_text=target_text,
+            target_audio_path=f"system-brick-audios/{target_text.replace(' ', '_')}.wav",
+            target_lang="ja",
+            target_pron="pronunciation",
+            context="example context",
+            image_path="brick-images/sample.webp",
+            kind="sentence",
+            is_private=False,
+            creator_id=owner.id,
+            island_id=owner_col.id,
         )
+        session.add(public_brick)
+        session.flush()
+        tag_service.set_tags_for_entity(
+            session=session,
+            entity_id=public_brick.id,
+            entity_type="Brick",
+            tag_names=["travel", "daily"],
+            creator_id=owner.id,
+        )
+        session.commit()
+        session.refresh(public_brick)
         public_brick_id = public_brick.id
 
         adder = _ensure_learner(session, 11, "Adder")
@@ -145,7 +163,18 @@ def test_add_public_brick_success(client: TestClient):
             )
         assert response.status_code == 200
         data = response.json()
+        assert data["native_text"] == f"VN: {target_text}"
         assert data["target_text"] == target_text
+        assert (
+            data["target_audio_path"]
+            == f"system-brick-audios/{target_text.replace(' ', '_')}.wav"
+        )
+        assert data["target_lang"] == "ja"
+        assert data["target_pron"] == "pronunciation"
+        assert data["context"] == "example context"
+        assert data["image_path"] == "brick-images/sample.webp"
+        assert data["kind"] == "sentence"
+        assert set(data["tags"]) == {"travel", "daily"}
         assert data["creator_id"] == 11
         assert data["island_id"] == adder_col_id
         assert data["is_private"] is True  # copied bricks default to private
@@ -227,8 +256,15 @@ def test_add_bricks_from_island_success(client: TestClient):
         owner = _ensure_learner(session, 20, "CollOwner")
         owner_col = _ensure_island(session, owner.id, f"Shared Island {uid}")
 
-        _create_public_brick(
+        alpha_brick = _create_public_brick(
             session, owner.id, owner_col.id, f"island brick alpha {uid}"
+        )
+        tag_service.set_tags_for_entity(
+            session=session,
+            entity_id=alpha_brick.id,
+            entity_type="Brick",
+            tag_names=["island-tag"],
+            creator_id=owner.id,
         )
         _create_public_brick(
             session, owner.id, owner_col.id, f"island brick beta {uid}"
@@ -264,6 +300,21 @@ def test_add_bricks_from_island_success(client: TestClient):
         data = response.json()
         assert data["added"] == 2  # only the 2 public bricks
         assert data["skipped"] == 0
+
+        with Session(engine) as session:
+            copied_alpha = session.scalar(
+                select(Brick).where(
+                    Brick.creator_id == 21,
+                    Brick.target_text == f"island brick alpha {uid}",
+                )
+            )
+            assert copied_alpha is not None
+            assert (
+                tag_service.fetch_tags_for_entity(
+                    session, copied_alpha.id, "Brick"
+                )
+                == ["island-tag"]
+            )
     finally:
         app.dependency_overrides.clear()
 

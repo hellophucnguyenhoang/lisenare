@@ -682,6 +682,50 @@ def delete_brick(session: Session, creator_id: int, brick_id: int) -> str:
     return "BRICK_DELETED"
 
 
+def _copy_brick(
+    session: Session,
+    source: Brick,
+    island_id: int,
+    learner_id: int,
+    source_tags: list[str] | None = None,
+) -> tuple[Brick, list[str]]:
+    """Copy a brick's content and tags to a learner's target island."""
+    brick = Brick(
+        native_text=source.native_text,
+        target_text=source.target_text,
+        target_audio_path=source.target_audio_path,
+        target_lang=source.target_lang,
+        target_pron=source.target_pron,
+        context=source.context,
+        image_path=source.image_path,
+        kind=source.kind,
+        is_private=True,
+        creator_id=learner_id,
+        island_id=island_id,
+        embedding_id=source.embedding_id,
+    )
+    session.add(brick)
+    session.flush()
+
+    tags_to_copy = (
+        source_tags
+        if source_tags is not None
+        else fetch_tags_for_entity(session, source.id, "Brick")
+    )
+    copied_tags = (
+        set_tags_for_entity(
+            session=session,
+            entity_id=brick.id,
+            entity_type="Brick",
+            tag_names=tags_to_copy,
+            creator_id=learner_id,
+        )
+        if tags_to_copy
+        else []
+    )
+    return brick, copied_tags
+
+
 def add_brick_from(
     session: Session,
     source_brick_id: int,
@@ -740,20 +784,7 @@ def add_brick_from(
             debug_message="You already have a brick with this target text",
         )
 
-    brick = Brick(
-        native_text=source.native_text,
-        target_text=source.target_text,
-        target_audio_path=source.target_audio_path,
-        target_lang=source.target_lang,
-        target_pron=source.target_pron,
-        context=source.context,
-        image_path=source.image_path,
-        kind=source.kind,
-        is_private=True,
-        creator_id=learner_id,
-        island_id=island_id,
-    )
-    session.add(brick)
+    brick, tags = _copy_brick(session, source, island_id, learner_id)
     session.commit()
     session.refresh(brick)
     logger.info(
@@ -761,8 +792,9 @@ def add_brick_from(
         f"in island ID: {island_id} for learner_id: {learner_id}"
     )
 
-    search_service.add_brick_embedding(session, brick)
-    return BrickRead.model_validate(brick, update={"tags": []})
+    if not brick.embedding_id:
+        search_service.add_brick_embedding(session, brick)
+    return BrickRead.model_validate(brick, update={"tags": tags})
 
 
 def add_bricks_from_island(
@@ -831,22 +863,17 @@ def add_bricks_from_island(
             error_code=ErrorCode.ISLAND_BRICK_LIMIT_EXCEEDED,
         )
 
+    tags_by_brick_id = fetch_tags_for_entities(
+        session, [b.id for b in to_add], "Brick"
+    )
     for source in to_add:
-        brick = Brick(
-            native_text=source.native_text,
-            target_text=source.target_text,
-            target_audio_path=source.target_audio_path,
-            target_lang=source.target_lang,
-            target_pron=source.target_pron,
-            context=source.context,
-            image_path=source.image_path,
-            kind=source.kind,
-            is_private=True,
-            creator_id=learner_id,
-            island_id=target_island_id,
-            embedding_id=source.embedding_id,
+        _copy_brick(
+            session,
+            source,
+            target_island_id,
+            learner_id,
+            source_tags=tags_by_brick_id.get(source.id, []),
         )
-        session.add(brick)
 
     session.commit()
     logger.info(
