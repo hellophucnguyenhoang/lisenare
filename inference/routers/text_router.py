@@ -53,7 +53,8 @@ def get_embeddings(request: EmbeddingRequest) -> EmbeddingResponse:
         is_query=request.is_query,
     )
     return EmbeddingResponse(
-        embeddings=embeddings, model_version=model_version
+        embeddings=embeddings,
+        model_version=model_version,
     )
 
 

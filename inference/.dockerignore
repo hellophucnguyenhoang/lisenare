@@ -20,6 +20,8 @@
 .git
 .gitignore
 
-# audio files
+# Audio files
 *.wav
 *.mp3
+
+temp*

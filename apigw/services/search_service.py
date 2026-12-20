@@ -3,7 +3,6 @@ import hashlib
 import numpy as np
 from numpy.typing import NDArray
 from sqlalchemy import or_, select, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from config import logger
@@ -106,21 +105,7 @@ def get_or_create_embedding(
         embedding=vector,
     )
     session.add(row)
-    try:
-        session.flush()
-    except IntegrityError:
-        session.rollback()
-        existing = session.scalar(
-            select(TextEmbedding).where(
-                TextEmbedding.target_lang == lang,
-                TextEmbedding.model_version == version_to_use,
-                TextEmbedding.content_hash == chash,
-            )
-        )
-        if existing is None:
-            raise
-        return existing
-
+    session.flush()
     session.refresh(row)
     return row
 

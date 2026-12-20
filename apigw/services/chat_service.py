@@ -3,10 +3,9 @@ import json
 from ollama import Client
 
 from config import logger, settings
+from constants import CHAT_SESSION_EXPIRY_SECONDS
 from redis_client import get_redis_client
 from schemas.chat import ChatMessage
-
-CHAT_SESSION_EXPIRY_SECONDS = 3600
 
 ollama_client = Client(host=settings.ollama_host)
 
